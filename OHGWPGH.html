@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LuxBids | Платформа премиальных аукционов 3.0</title>
+    
+    <!-- Tailwind CSS (с настройкой для темной темы) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        gold: '#d4af37',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        .glass-header {
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+        .tab-content.active { display: block; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Скроллбар адаптированный под темы */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .dark ::-webkit-scrollbar-thumb { background: #475569; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 transition-colors duration-300 min-h-screen font-sans flex flex-col">
+
+    <!-- Навигация и Шапка -->
+    <nav class="glass-header sticky top-0 z-40 bg-white/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 shadow-sm transition-colors duration-300">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-20 items-center">
+                
+                <!-- Логотип -->
+                <div class="flex items-center gap-3 cursor-pointer" onclick="app.switchTab('auctions')">
+                    <div class="w-10 h-10 bg-yellow-500 rounded-full flex items-center justify-center text-slate-900 font-bold text-xl shadow-[0_0_15px_rgba(234,179,8,0.4)]">
+                        <i class="fa-solid fa-gavel"></i>
+                    </div>
+                    <span class="font-bold text-xl tracking-wider uppercase text-slate-900 dark:text-white transition-colors duration-300">Lux<span class="text-yellow-500">Bids</span></span>
+                </div>
+
+                <!-- Меню вкладок -->
+                <div class="hidden md:flex space-x-8">
+                    <button onclick="app.switchTab('auctions')" id="nav-auctions" class="nav-btn text-yellow-500 font-semibold border-b-2 border-yellow-500 px-1 py-2 transition-colors">Аукционы</button>
+                    <button onclick="app.switchTab('profile')" id="nav-profile" class="nav-btn text-slate-500 dark:text-slate-400 font-semibold border-b-2 border-transparent px-1 py-2 hover:text-yellow-500 dark:hover:text-yellow-500 transition-colors">Кабинет</button>
+                    <button onclick="app.switchTab('about')" id="nav-about" class="nav-btn text-slate-500 dark:text-slate-400 font-semibold border-b-2 border-transparent px-1 py-2 hover:text-yellow-500 dark:hover:text-yellow-500 transition-colors">О компании</button>
+                </div>
+
+                <!-- Правый блок: Мультивалютность, Роль, Сброс и Баланс -->
+                <div class="flex items-center gap-2 sm:gap-4">
+                    
+                    <!-- Выбор валюты -->
+                    <div class="relative">
+                        <select id="currency-select" onchange="app.changeCurrency(this.value)" class="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-bold cursor-pointer focus:outline-none focus:ring-2 focus:ring-yellow-500 text-slate-700 dark:text-slate-200">
+                            <option value="USD">USD ($)</option>
+                            <option value="EUR">EUR (€)</option>
+                            <option value="RUB">RUB (₽)</option>
+                        </select>
+                    </div>
+
+                    <!-- Кнопка создания лота (только для Админа) -->
+                    <button id="admin-create-btn" onclick="app.openCreateLotModal()" class="hidden bg-yellow-500 hover:bg-yellow-600 text-slate-900 font-bold px-3 py-2 rounded-xl text-xs sm:text-sm transition-colors shadow-md flex items-center gap-1.5" title="Создать новый лот">
+                        <i class="fa-solid fa-plus"></i> <span class="hidden sm:inline">Новый лот</span>
+                    </button>
+
+                    <!-- Кнопка перезапуска демо -->
+                    <button onclick="app.resetDemo()" class="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center text-red-600 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-900/50 transition-colors shadow-sm" title="Выйти и перезапустить демо">
+                        <i class="fa-solid fa-rotate-right"></i>
+                    </button>
+
+                    <!-- Переключатель темы -->
+                    <button onclick="app.toggleTheme()" class="w-10 h-10 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors shadow-sm" title="Переключить тему">
+                        <i class="fa-solid fa-moon dark:hidden text-lg"></i>
+                        <i class="fa-solid fa-sun hidden dark:block text-yellow-500 text-lg"></i>
+                    </button>
+
+                    <!-- Баланс -->
+                    <div class="bg-slate-100 dark:bg-slate-800 px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl border border-slate-200 dark:border-slate-700 shadow-inner flex flex-col items-end transition-colors duration-300">
+                        <span class="text-[10px] sm:text-xs text-slate-400 font-medium uppercase tracking-wider">Баланс</span>
+                        <span class="font-bold text-emerald-600 dark:text-emerald-400 text-sm sm:text-lg whitespace-nowrap" id="header-balance">$0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- ОКНО РЕГИСТРАЦИИ И АВТОРИЗАЦИИ (MODAL) -->
+    <div id="auth-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 transition-all">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200 dark:border-slate-700 p-8 flex flex-col">
+            
+            <div class="text-center mb-6">
+                <div class="w-14 h-14 bg-yellow-500 rounded-full flex items-center justify-center text-slate-900 font-bold text-2xl mx-auto mb-3 shadow-[0_0_15px_rgba(234,179,8,0.4)]">
+                    <i class="fa-solid fa-gavel"></i>
+                </div>
+                <h2 id="auth-title" class="text-2xl font-black text-slate-900 dark:text-white">Войти в LuxBids</h2>
+                <p id="auth-subtitle" class="text-slate-500 dark:text-slate-400 text-sm mt-1">Авторизуйтесь для доступа к закрытым торгам</p>
+            </div>
+
+            <!-- Вкладки: Вход / Регистрация -->
+            <div class="flex border-b border-slate-100 dark:border-slate-700 mb-6">
+                <button onclick="app.setAuthTab('login')" id="tab-btn-login" class="flex-1 pb-3 text-sm font-bold border-b-2 border-yellow-500 text-yellow-500">
+                    Вход
+                </button>
+                <button onclick="app.setAuthTab('register')" id="tab-btn-register" class="flex-1 pb-3 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    Регистрация
+                </button>
+            </div>
+
+            <!-- Форма авторизации -->
+            <form id="auth-form" onsubmit="app.handleAuthSubmit(event)" class="space-y-4">
+                <!-- Поле Имя (показывается только при Регистрации) -->
+                <div id="auth-name-container" class="hidden">
+                    <label class="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Ваше Имя</label>
+                    <input type="text" id="auth-username" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-yellow-500 focus:outline-none font-semibold" placeholder="Константин">
+                </div>
+                
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Электронная почта</label>
+                    <input type="email" id="auth-email" required class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-yellow-500 focus:outline-none" placeholder="investor@luxbids.com">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Пароль</label>
+                    <input type="password" id="auth-password" required class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-yellow-500 focus:outline-none" placeholder="••••••••">
+                </div>
+
+                <!-- Уведомление об ограничении админа -->
+                <div id="admin-info-note" class="text-[11px] text-amber-600 dark:text-amber-400 bg-amber-500/10 p-2.5 rounded-lg border border-amber-500/20 flex items-start gap-1.5">
+                    <i class="fa-solid fa-circle-info mt-0.5"></i>
+                    <span>В системе разрешен ровно 1 Администратор. Логин для входа: <strong class="font-mono">admin@luxbids.com</strong> (пароль: <strong class="font-mono">admin</strong>). Все новые регистрации создают профили покупателей.</span>
+                </div>
+
+                <button type="submit" id="auth-submit-btn" class="w-full bg-slate-900 dark:bg-yellow-500 hover:bg-slate-800 dark:hover:bg-yellow-400 text-white dark:text-slate-900 font-bold py-3 px-6 rounded-xl transition duration-200 shadow-md">
+                    Войти в систему
+                </button>
+            </form>
+
+            <div class="relative flex py-4 items-center">
+                <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
+                <span class="flex-shrink mx-4 text-xs font-bold text-slate-400 dark:text-slate-500 uppercase">Или быстрый тест</span>
+                <div class="flex-grow border-t border-slate-200 dark:border-slate-700"></div>
+            </div>
+
+            <!-- Быстрые тестовые аккаунты -->
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="app.quickAuth('user')" class="flex flex-col items-center justify-center p-3 border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                    <i class="fa-solid fa-user text-slate-500 mb-1"></i>
+                    <span class="text-xs font-bold text-slate-800 dark:text-slate-200">Покупатель</span>
+                </button>
+                <button onclick="app.quickAuth('admin')" class="flex flex-col items-center justify-center p-3 border border-yellow-500/30 rounded-xl bg-yellow-500/5 dark:bg-yellow-500/10 hover:bg-yellow-500/10 transition">
+                    <i class="fa-solid fa-user-shield text-yellow-500 mb-1"></i>
+                    <span class="text-xs font-bold text-yellow-600 dark:text-yellow-400">Администратор</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ОКНО СОЗДАНИЯ ЛОТА (MODAL) -->
+    <div id="create-lot-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 transition-all hidden">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 dark:border-slate-700 p-8 flex flex-col">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-folder-plus text-yellow-500"></i> Создать новый лот
+                </h3>
+                <button onclick="app.closeCreateLotModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <!-- Форма лота -->
+            <form id="create-lot-form" onsubmit="app.handleCreateLot(event)" class="space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="col-span-2">
+                        <label class="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Название лота</label>
+                        <input type="text" id="lot-title" required class="w-full px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-yellow-500 focus:outline-none font-semibold" placeholder="Роскошный особняк в Ницце">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Категория</label>
+                        <select id="lot-category" class="w-full px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-yellow-500 focus:outline-none font-semibold">
+                            <option value="real_estate">Недвижимость</option>
+                            <option value="cars">Автомобили</option>
+                            <option value="art">Искусство</option>
+                            <option value="yachts">Яхты</option>
+                            <option value="watches">Часы</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Время торгов (мин)</label>
+                        <input type="number" id="lot-duration" required min="1" class="w-full px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-yellow-500 focus:outline-none" placeholder="10">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1" id="label-start-price">Старт. цена (USD)</label>
+                        <input type="number" id="lot-price" required min="1" class="w-full px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-yellow-500 focus:outline-none font-mono" placeholder="1000000">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1" id="label-step">Шаг ставки (USD)</label>
+                        <input type="number" id="lot-step" required min="1" class="w-full px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-yellow-500 focus:outline-none font-mono" placeholder="50000">
+                    </div>
+                    <div class="col-span-2">
+                        <label class="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Ссылка на изображение</label>
+                        <input type="url" id="lot-image" class="w-full px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-yellow-500 focus:outline-none text-sm" placeholder="https://images.unsplash.com/...">
+                    </div>
+                    <div class="col-span-2">
+                        <label class="block text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1">Описание лота</label>
+                        <textarea id="lot-desc" rows="3" required class="w-full px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-yellow-500 focus:outline-none text-sm" placeholder="Характеристики, особенности, состояние..."></textarea>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-yellow-500 hover:bg-yellow-600 text-slate-900 font-bold py-3 px-6 rounded-xl transition duration-200 shadow-md mt-2">
+                    Опубликовать лот на торги
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Основной контент -->
+    <main class="flex-grow max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-10">
+
+        <!-- ВКЛАДКА 1: АУКЦИОНЫ -->
+        <section id="tab-auctions" class="tab-content active">
+            
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-8 gap-4">
+                <div>
+                    <h1 class="text-3xl font-black text-slate-900 dark:text-white mb-2 transition-colors duration-300">Открытые торги</h1>
+                    <p class="text-slate-500 dark:text-slate-400 transition-colors duration-300">Эксклюзивные активы для избранных инвесторов.</p>
+                </div>
+                
+                <!-- Фильтры категорий -->
+                <div class="flex flex-wrap gap-2" id="category-filters">
+                    <button onclick="app.setFilter('all')" class="filter-btn active px-4 py-2 rounded-lg text-sm font-bold bg-slate-800 text-white dark:bg-yellow-500 dark:text-slate-900 transition-colors">Все лоты</button>
+                    <button onclick="app.setFilter('real_estate')" class="filter-btn px-4 py-2 rounded-lg text-sm font-bold bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors">Недвижимость</button>
+                    <button onclick="app.setFilter('cars')" class="filter-btn px-4 py-2 rounded-lg text-sm font-bold bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors">Авто</button>
+                    <button onclick="app.setFilter('art')" class="filter-btn px-4 py-2 rounded-lg text-sm font-bold bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors">Искусство</button>
+                    <button onclick="app.setFilter('yachts')" class="filter-btn px-4 py-2 rounded-lg text-sm font-bold bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors">Яхты</button>
+                </div>
+            </div>
+            
+            <!-- Сетка лотов -->
+            <div id="lots-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                <!-- Карточки генерируются JS -->
+            </div>
+        </section>
+
+        <!-- ВКЛАДКА 2: КАБИНЕТ (ПРОФИЛЬ) -->
+        <section id="tab-profile" class="tab-content">
+            <h1 class="text-3xl font-black text-slate-900 dark:text-white mb-8 transition-colors duration-300">Личный Кабинет</h1>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Карточка баланса и профиля -->
+                <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl p-8 border border-slate-200 dark:border-slate-700 lg:col-span-1 h-fit transition-colors duration-300">
+                    <div class="w-24 h-24 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center mx-auto mb-4 border-4 border-white dark:border-slate-600 shadow-lg transition-colors">
+                        <i class="fa-solid fa-user-tie text-4xl text-slate-400"></i>
+                    </div>
+                    <h2 class="text-center text-xl font-bold mb-1 text-slate-900 dark:text-white" id="profile-user-name">Загрузка...</h2>
+                    <p class="text-center text-sm text-yellow-500 font-semibold mb-6" id="profile-user-role">Статус</p>
+                    
+                    <div class="space-y-4">
+                        <div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-100 dark:border-slate-700 transition-colors">
+                            <p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Свободные средства</p>
+                            <p class="text-2xl font-black text-emerald-600 dark:text-emerald-400" id="profile-balance">$0</p>
+                        </div>
+                        <div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-100 dark:border-slate-700 transition-colors">
+                            <p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Заморожено в торгах</p>
+                            <p class="text-xl font-bold text-slate-700 dark:text-slate-300" id="profile-frozen">$0</p>
+                        </div>
+                        <div class="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-100 dark:border-slate-700 transition-colors">
+                            <p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Общий капитал</p>
+                            <p class="text-lg font-bold text-slate-400" id="profile-total">$0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Таблицы: Активные ставки и Избранное -->
+                <div class="lg:col-span-2 space-y-8">
+                    
+                    <!-- Активные ставки -->
+                    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden transition-colors duration-300">
+                        <div class="px-8 py-6 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center">
+                            <h3 class="text-lg font-bold text-slate-900 dark:text-white">История ваших ставок</h3>
+                            <span class="text-sm text-slate-500 dark:text-slate-400 bg-slate-200 dark:bg-slate-700 px-3 py-1 rounded-full" id="bids-count">0 активных</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="text-slate-400 dark:text-slate-500 text-xs uppercase tracking-wider">
+                                        <th class="px-8 py-4 font-semibold">Лот</th>
+                                        <th class="px-8 py-4 font-semibold">Ваша ставка</th>
+                                        <th class="px-8 py-4 font-semibold">Статус</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bids-table-body" class="divide-y divide-slate-100 dark:divide-slate-700">
+                                    <!-- Строки генерируются JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Избранное (Watchlist) -->
+                    <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden transition-colors duration-300">
+                        <div class="px-8 py-6 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 flex items-center gap-2">
+                            <i class="fa-solid fa-heart text-red-500"></i>
+                            <h3 class="text-lg font-bold text-slate-900 dark:text-white">Ваше Избранное</h3>
+                        </div>
+                        <div id="favorites-list" class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- Избранное генерируется JS -->
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- ВКЛАДКА 3: О КОМПАНИИ -->
+        <section id="tab-about" class="tab-content">
+            <div class="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden transition-colors duration-300">
+                <div class="h-64 bg-slate-900 relative">
+                    <img src="https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=80" onerror="this.src='https://placehold.co/1200x400/0f172a/ffffff?text=Офис+LuxBids'" class="w-full h-full object-cover opacity-40 mix-blend-overlay" alt="Офис">
+                    <div class="absolute inset-0 flex items-center justify-center flex-col">
+                        <div class="w-16 h-16 bg-yellow-500 rounded-full flex items-center justify-center text-slate-900 font-bold text-3xl mb-4">
+                            <i class="fa-solid fa-gavel"></i>
+                        </div>
+                        <h1 class="text-4xl md:text-5xl font-black text-white tracking-wider text-center">Искусство торгов.<br>Эксклюзивно для вас.</h1>
+                    </div>
+                </div>
+                <div class="p-8 md:p-12 max-w-4xl mx-auto text-lg text-slate-600 dark:text-slate-300 space-y-6 leading-relaxed transition-colors duration-300">
+                    <p>Платформа <strong class="text-slate-900 dark:text-white">LuxBids</strong> — это закрытый клуб для инвесторов и коллекционеров, предоставляющий доступ к самым редким и ценным активам по всему миру.</p>
+                    <p>Мы специализируемся на уникальной недвижимости, коллекционных автомобилях, высоком искусстве и предметах роскоши. Наша миссия — обеспечить абсолютную прозрачность, безопасность и комфорт на каждом этапе сделки.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mt-10 text-center">
+                        <div class="p-6 bg-slate-50 dark:bg-slate-700/50 rounded-xl transition-colors">
+                            <i class="fa-solid fa-shield-halved text-3xl text-emerald-500 mb-3"></i>
+                            <h4 class="font-bold text-slate-800 dark:text-white text-sm">Безопасность</h4>
+                        </div>
+                        <div class="p-6 bg-slate-50 dark:bg-slate-700/50 rounded-xl transition-colors">
+                            <i class="fa-solid fa-gem text-3xl text-indigo-500 mb-3"></i>
+                            <h4 class="font-bold text-slate-800 dark:text-white text-sm">Эксклюзивность</h4>
+                        </div>
+                        <div class="p-6 bg-slate-50 dark:bg-slate-700/50 rounded-xl transition-colors">
+                            <i class="fa-solid fa-globe text-3xl text-blue-500 mb-3"></i>
+                            <h4 class="font-bold text-slate-800 dark:text-white text-sm">Глобальность</h4>
+                        </div>
+                        <div class="p-6 bg-slate-50 dark:bg-slate-700/50 rounded-xl transition-colors">
+                            <i class="fa-solid fa-user-secret text-3xl text-slate-500 dark:text-slate-400 mb-3"></i>
+                            <h4 class="font-bold text-slate-800 dark:text-white text-sm">Приватность</h4>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Контейнер для всплывающих уведомлений -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-3"></div>
+
+    <!-- ЛОГИКА ПРИЛОЖЕНИЯ -->
+    <script>
+        // Единое состояние приложения (State)
+        const state = {
+            theme: localStorage.getItem('theme') || 'light',
+            filter: 'all',
+            currency: 'USD', // USD, EUR, RUB
+            rates: {
+                USD: 1.0,
+                EUR: 0.92,
+                RUB: 90.0
+            },
+            currencySymbols: {
+                USD: '$',
+                EUR: '€',
+                RUB: '₽'
+            },
+            authMode: 'login', // login или register
+            user: {
+                isLoggedIn: false,
+                name: '',
+                email: '',
+                role: 'user', // user или admin
+                balance: 15000000, // Баланс по умолчанию в USD
+                frozen: 0,         // Заморожено в USD
+                activeBids: {},    // { lotId: bidAmountInUSD }
+                favorites: JSON.parse(localStorage.getItem('favorites')) || []
+            },
+            lots: [
+                {
+                    id: 1,
+                    category: 'real_estate',
+                    title: 'Пентхаус, Burj Khalifa',
+                    desc: 'Апартаменты на 120 этаже. Панорамный вид на Дубай, личный лифт, дизайнерский ремонт от Armani.',
+                    image: 'https://images.unsplash.com/photo-1512453979434-d4ce210e2007?w=600&q=80',
+                    currentBid: 4500000, // В базовой валюте - USD
+                    minStep: 100000,
+                    bidsCount: 24,
+                    endTime: new Date().getTime() + 1800000, // 30 минут
+                    isFinished: false
+                },
+                {
+                    id: 2,
+                    category: 'cars',
+                    title: 'Ferrari LaFerrari 2015',
+                    desc: 'Гиперкар выпущенный тиражом 499 экземпляров. Пробег 300 км. Цвет: Rosso Corsa.',
+                    image: 'https://images.unsplash.com/photo-1583121274602-3e2820c69888?w=600&q=80',
+                    currentBid: 3200000,
+                    minStep: 50000,
+                    bidsCount: 42,
+                    endTime: new Date().getTime() + 25000, // 25 секунд для демонстрации победы!
+                    isFinished: false
+                },
+                {
+                    id: 3,
+                    category: 'art',
+                    title: 'Винсент Ван Гог - Эскиз',
+                    desc: 'Неизвестный ранее эскиз к картине "Звездная ночь", подтвержденный экспертизой музея в Амстердаме.',
+                    image: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?w=600&q=80',
+                    currentBid: 850000,
+                    minStep: 25000,
+                    bidsCount: 15,
+                    endTime: new Date().getTime() + 3600000,
+                    isFinished: false
+                },
+                {
+                    id: 4,
+                    category: 'yachts',
+                    title: 'Sunseeker Predator 74',
+                    desc: 'Спортивная моторная яхта 2022 года. 3 каюты, гараж для тендера, двигатели MAN V12.',
+                    image: 'https://images.unsplash.com/photo-1567899378494-47b22a2ae96a?w=600&q=80',
+                    currentBid: 2100000,
+                    minStep: 50000,
+                    bidsCount: 8,
+                    endTime: new Date().getTime() + 7200000,
+                    isFinished: false
+                }
+            ]
+        };
+
+        // Утилиты форматирования с учетом курса валют
+        const utils = {
+            formatMoney: (amountInUSD) => {
+                const rate = state.rates[state.currency];
+                const converted = amountInUSD * rate;
+                const options = { style: 'currency', currency: state.currency, maximumFractionDigits: 0 };
+                return converted.toLocaleString('ru-RU', options);
+            },
+            toUSD: (amountInCurrent) => {
+                const rate = state.rates[state.currency];
+                return Math.round(amountInCurrent / rate);
+            },
+            formatTime: (ms) => {
+                if (ms <= 0) return "00:00:00";
+                const h = String(Math.floor(ms / 3600000)).padStart(2, '0');
+                const m = String(Math.floor((ms % 3600000) / 60000)).padStart(2, '0');
+                const s = String(Math.floor((ms % 60000) / 1000)).padStart(2, '0');
+                return `${h}:${m}:${s}`;
+            }
+        };
+
+        // Главный контроллер
+        const app = {
+            init: () => {
+                // Восстанавливаем тему
+                if (state.theme === 'dark') {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+
+                // Инициализация "базы данных" пользователей в localStorage
+                if (!localStorage.getItem('users')) {
+                    const initialUsers = [
+                        {
+                            email: 'admin@luxbids.com',
+                            password: 'admin',
+                            name: 'Главный Администратор',
+                            role: 'admin',
+                            balance: 100000000,
+                            frozen: 0,
+                            activeBids: {}
+                        }
+                    ];
+                    localStorage.setItem('users', JSON.stringify(initialUsers));
+                }
+                
+                // Проверяем сохраненную сессию
+                const savedSession = JSON.parse(localStorage.getItem('logged_user_session'));
+                if (savedSession) {
+                    state.user = { ...state.user, ...savedSession, isLoggedIn: true };
+                    document.getElementById('auth-modal').classList.add('hidden');
+                    app.setupUserView();
+                } else {
+                    document.getElementById('auth-modal').classList.remove('hidden');
+                }
+
+                app.renderLots();
+                app.renderProfile();
+                app.updateHeader();
+                
+                // Таймеры и боты
+                setInterval(app.updateTimers, 1000);
+                app.simulateBots();
+            },
+
+            // Переключение вкладок в форме авторизации
+            setAuthTab: (mode) => {
+                state.authMode = mode;
+                const nameContainer = document.getElementById('auth-name-container');
+                const title = document.getElementById('auth-title');
+                const subtitle = document.getElementById('auth-subtitle');
+                const submitBtn = document.getElementById('auth-submit-btn');
+                
+                const tabLogin = document.getElementById('tab-btn-login');
+                const tabRegister = document.getElementById('tab-btn-register');
+
+                if (mode === 'register') {
+                    nameContainer.classList.remove('hidden');
+                    document.getElementById('auth-username').setAttribute('required', 'true');
+                    title.innerText = 'Регистрация в LuxBids';
+                    subtitle.innerText = 'Создайте аккаунт инвестора';
+                    submitBtn.innerText = 'Зарегистрироваться';
+                    
+                    tabRegister.className = "flex-1 pb-3 text-sm font-bold border-b-2 border-yellow-500 text-yellow-500";
+                    tabLogin.className = "flex-1 pb-3 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-600 dark:hover:text-slate-200";
+                } else {
+                    nameContainer.classList.add('hidden');
+                    document.getElementById('auth-username').removeAttribute('required');
+                    title.innerText = 'Войти в LuxBids';
+                    subtitle.innerText = 'Авторизуйтесь для доступа к закрытым торгам';
+                    submitBtn.innerText = 'Войти в систему';
+                    
+                    tabLogin.className = "flex-1 pb-3 text-sm font-bold border-b-2 border-yellow-500 text-yellow-500";
+                    tabRegister.className = "flex-1 pb-3 text-sm font-bold border-b-2 border-transparent text-slate-400 hover:text-slate-600 dark:hover:text-slate-200";
+                }
+            },
+
+            // Обработка отправки формы Входа / Регистрации
+            handleAuthSubmit: (event) => {
+                event.preventDefault();
+                const emailInput = document.getElementById('auth-email').value.trim().toLowerCase();
+                const passwordInput = document.getElementById('auth-password').value;
+                const usersList = JSON.parse(localStorage.getItem('users')) || [];
+
+                if (state.authMode === 'register') {
+                    // Регистрация
+                    const nameInput = document.getElementById('auth-username').value.trim();
+                    
+                    // Валидация
+                    if (passwordInput.length < 4) {
+                        return app.showToast('Пароль должен быть не менее 4 символов!', 'error');
+                    }
+                    if (emailInput === 'admin@luxbids.com') {
+                        return app.showToast('Регистрация почты администратора запрещена!', 'error');
+                    }
+
+                    const exists = usersList.find(u => u.email === emailInput);
+                    if (exists) {
+                        return app.showToast('Пользователь с такой почтой уже зарегистрирован!', 'error');
+                    }
+
+                    // Создаем обычного пользователя (Администратором стать нельзя!)
+                    const newUser = {
+                        email: emailInput,
+                        password: passwordInput,
+                        name: nameInput,
+                        role: 'user',
+                        balance: 15000000, // Начальный капитал
+                        frozen: 0,
+                        activeBids: {}
+                    };
+
+                    usersList.push(newUser);
+                    localStorage.setItem('users', JSON.stringify(usersList));
+                    
+                    app.showToast('Вы успешно зарегистрировались! Теперь войдите.', 'success');
+                    app.setAuthTab('login');
+                    document.getElementById('auth-password').value = '';
+                } else {
+                    // Вход
+                    const user = usersList.find(u => u.email === emailInput && u.password === passwordInput);
+                    
+                    if (!user) {
+                        return app.showToast('Неверная почта или пароль!', 'error');
+                    }
+
+                    // Успешный вход
+                    app.loginUser(user);
+                }
+            },
+
+            // Быстрый выбор тестового аккаунта
+            quickAuth: (role) => {
+                const usersList = JSON.parse(localStorage.getItem('users')) || [];
+                if (role === 'admin') {
+                    const admin = usersList.find(u => u.email === 'admin@luxbids.com');
+                    app.loginUser(admin);
+                } else {
+                    // Ищем первого попавшегося покупателя, или создаем дефолтного
+                    let buyer = usersList.find(u => u.role === 'user');
+                    if (!buyer) {
+                        buyer = {
+                            email: 'buyer@luxbids.com',
+                            password: 'user',
+                            name: 'Александр Покупатель',
+                            role: 'user',
+                            balance: 15000000,
+                            frozen: 0,
+                            activeBids: {}
+                        };
+                        usersList.push(buyer);
+                        localStorage.setItem('users', JSON.stringify(usersList));
+                    }
+                    app.loginUser(buyer);
+                }
+            },
+
+            loginUser: (user) => {
+                state.user = {
+                    ...state.user,
+                    isLoggedIn: true,
+                    name: user.name,
+                    email: user.email,
+                    role: user.role,
+                    balance: user.balance,
+                    frozen: user.frozen,
+                    activeBids: user.activeBids || {}
+                };
+
+                localStorage.setItem('logged_user_session', JSON.stringify({
+                    name: state.user.name,
+                    email: state.user.email,
+                    role: state.user.role,
+                    balance: state.user.balance,
+                    frozen: state.user.frozen,
+                    activeBids: state.user.activeBids
+                }));
+
+                document.getElementById('auth-modal').classList.add('hidden');
+                app.showToast(`Добро пожаловать, ${state.user.name}!`, 'success');
+                app.setupUserView();
+                app.renderLots();
+                app.renderProfile();
+                app.updateHeader();
+            },
+
+            // Сохранение текущих данных сессии пользователя в "Базу данных"
+            saveUserToDatabase: () => {
+                const usersList = JSON.parse(localStorage.getItem('users')) || [];
+                const userIndex = usersList.findIndex(u => u.email === state.user.email);
+                
+                if (userIndex !== -1) {
+                    usersList[userIndex].balance = state.user.balance;
+                    usersList[userIndex].frozen = state.user.frozen;
+                    usersList[userIndex].activeBids = state.user.activeBids;
+                    localStorage.setItem('users', JSON.stringify(usersList));
+                }
+
+                // Обновляем сессию
+                localStorage.setItem('logged_user_session', JSON.stringify({
+                    name: state.user.name,
+                    email: state.user.email,
+                    role: state.user.role,
+                    balance: state.user.balance,
+                    frozen: state.user.frozen,
+                    activeBids: state.user.activeBids
+                }));
+            },
+
+            // Перезапуск демо-режима
+            resetDemo: () => {
+                const currentTheme = localStorage.getItem('theme');
+                localStorage.clear();
+                if (currentTheme) {
+                    localStorage.setItem('theme', currentTheme);
+                }
+                window.location.reload();
+            },
+
+            setupUserView: () => {
+                // Настраиваем видимость админ панели
+                const adminBtn = document.getElementById('admin-create-btn');
+                if (state.user.role === 'admin') {
+                    adminBtn.classList.remove('hidden');
+                } else {
+                    adminBtn.classList.add('hidden');
+                }
+
+                // Заполняем профиль
+                document.getElementById('profile-user-name').innerText = state.user.name;
+                document.getElementById('profile-user-role').innerText = state.user.role === 'admin' ? 'Администратор системы (1/1)' : 'Зарегистрированный инвестор';
+                
+                app.updateModalLabelCurrencies();
+            },
+
+            // Переключение валюты
+            changeCurrency: (currencyCode) => {
+                state.currency = currencyCode;
+                app.updateHeader();
+                app.renderLots();
+                app.renderProfile();
+                app.updateModalLabelCurrencies();
+                app.showToast(`Валюта изменена на ${currencyCode}`, 'info');
+            },
+
+            updateModalLabelCurrencies: () => {
+                const sym = state.currencySymbols[state.currency];
+                document.getElementById('label-start-price').innerText = `Старт. цена (${state.currency})`;
+                document.getElementById('label-step').innerText = `Шаг ставки (${state.currency})`;
+            },
+
+            // Модальное окно создания лота
+            openCreateLotModal: () => {
+                document.getElementById('create-lot-modal').classList.remove('hidden');
+            },
+
+            closeCreateLotModal: () => {
+                document.getElementById('create-lot-modal').classList.add('hidden');
+            },
+
+            handleCreateLot: (event) => {
+                event.preventDefault();
+                
+                const title = document.getElementById('lot-title').value;
+                const category = document.getElementById('lot-category').value;
+                const durationMinutes = parseFloat(document.getElementById('lot-duration').value);
+                const inputPrice = parseFloat(document.getElementById('lot-price').value);
+                const inputStep = parseFloat(document.getElementById('lot-step').value);
+                const imageUrl = document.getElementById('lot-image').value.trim();
+                const desc = document.getElementById('lot-desc').value;
+
+                // Переводим ценник из текущей выбранной валюты в базовый USD
+                const priceInUSD = utils.toUSD(inputPrice);
+                const stepInUSD = utils.toUSD(inputStep);
+
+                const newLot = {
+                    id: Date.now(),
+                    category: category,
+                    title: title,
+                    desc: desc,
+                    image: imageUrl || 'https://placehold.co/600x400/1e293b/ffffff?text=Эксклюзивный+Лот',
+                    currentBid: priceInUSD,
+                    minStep: stepInUSD,
+                    bidsCount: 0,
+                    endTime: new Date().getTime() + (durationMinutes * 60 * 1000),
+                    isFinished: false
+                };
+
+                state.lots.unshift(newLot);
+                app.closeCreateLotModal();
+                document.getElementById('create-lot-form').reset();
+                
+                app.showToast('Новый лот успешно опубликован!', 'success');
+                app.renderLots();
+            },
+
+            // Отрисовка лотов
+            renderLots: () => {
+                const container = document.getElementById('lots-container');
+                container.innerHTML = '';
+
+                const filteredLots = state.filter === 'all' 
+                    ? state.lots 
+                    : state.lots.filter(l => l.category === state.filter);
+
+                if (filteredLots.length === 0) {
+                    container.innerHTML = '<p class="text-slate-500 dark:text-slate-400 col-span-full text-center py-10">В этой категории пока нет активных лотов.</p>';
+                    return;
+                }
+
+                filteredLots.forEach(lot => {
+                    const myBid = state.user.activeBids[lot.id]; // в USD
+                    const isLeader = myBid === lot.currentBid;
+                    
+                    const currentBidInSelected = lot.currentBid * state.rates[state.currency];
+                    const minStepInSelected = lot.minStep * state.rates[state.currency];
+                    const nextMinBidInSelected = Math.round(currentBidInSelected + minStepInSelected);
+
+                    const isFinished = lot.isFinished;
+                    const isFav = state.user.favorites.includes(lot.id);
+
+                    const card = document.createElement('div');
+                    card.className = `bg-white dark:bg-slate-800 rounded-2xl shadow-lg overflow-hidden border border-slate-200 dark:border-slate-700 transition-all duration-300 ${isFinished ? 'opacity-70' : 'hover:-translate-y-1 hover:shadow-2xl dark:hover:shadow-[0_10px_30px_rgba(0,0,0,0.5)]'}`;
+                    
+                    card.innerHTML = `
+                        <div class="relative h-56 bg-slate-800">
+                            <img src="${lot.image}" onerror="this.src='https://placehold.co/600x400/1e293b/ffffff?text=Изображение+лота'" class="w-full h-full object-cover opacity-90 transition-opacity hover:opacity-100">
+                            
+                            <!-- Кнопка Избранного -->
+                            <button onclick="app.toggleFavorite(${lot.id})" class="absolute top-4 right-4 w-10 h-10 bg-white/20 hover:bg-white/40 backdrop-blur-md rounded-full flex items-center justify-center text-xl transition-colors ${isFav ? 'text-red-500' : 'text-white'}">
+                                <i class="${isFav ? 'fa-solid' : 'fa-regular'} fa-heart drop-shadow-md"></i>
+                            </button>
+
+                            ${isLeader && !isFinished ? '<div class="absolute top-4 left-4 bg-emerald-500 text-white px-3 py-1 rounded-full text-xs font-bold shadow-lg"><i class="fa-solid fa-crown mr-1"></i> Лидер</div>' : ''}
+                            ${isFinished ? '<div class="absolute inset-0 bg-slate-900/60 flex items-center justify-center"><span class="bg-slate-900 text-white px-4 py-2 rounded-lg font-bold border border-slate-700">ТОРГИ ЗАВЕРШЕНЫ</span></div>' : ''}
+                        </div>
+                        
+                        <div class="p-6">
+                            <div class="flex justify-between items-start mb-2">
+                                <h2 class="text-xl font-bold text-slate-800 dark:text-white truncate pr-2" title="${lot.title}">${lot.title}</h2>
+                                <span class="text-xs text-slate-400 bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded whitespace-nowrap"><i class="fa-solid fa-gavel mr-1"></i>${lot.bidsCount} ставок</span>
+                            </div>
+                            
+                            <p class="text-slate-500 dark:text-slate-400 text-sm mb-4 line-clamp-2 h-10">${lot.desc}</p>
+                            
+                            <div class="bg-slate-50 dark:bg-slate-900/50 rounded-xl p-4 mb-4 border border-slate-100 dark:border-slate-700 flex justify-between items-center">
+                                <div>
+                                    <p class="text-xs text-slate-400 uppercase font-semibold mb-1">Текущая цена</p>
+                                    <p class="text-2xl font-black ${isLeader ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-900 dark:text-white'}">
+                                        ${utils.formatMoney(lot.currentBid)}
+                                    </p>
+                                </div>
+                                <div class="text-right">
+                                    <p class="text-xs text-slate-400 uppercase font-semibold mb-1">Осталось</p>
+                                    <p class="text-lg font-bold ${isFinished ? 'text-slate-500' : 'text-red-500 dark:text-red-400'}" id="timer-${lot.id}">
+                                        ${isFinished ? '00:00:00' : utils.formatTime(lot.endTime - new Date().getTime())}
+                                    </p>
+                                </div>
+                            </div>
+                            
+                            ${!isFinished ? `
+                            <div class="space-y-3">
+                                <div class="flex gap-2">
+                                    <input type="number" id="input-${lot.id}" value="${nextMinBidInSelected}" step="${Math.round(minStepInSelected)}"
+                                           class="w-full rounded-xl border-slate-200 dark:border-slate-600 border px-4 py-3 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-yellow-500 focus:outline-none font-bold transition-colors">
+                                    <button onclick="app.placeBid(${lot.id})" 
+                                            class="bg-slate-900 dark:bg-yellow-500 hover:bg-slate-800 dark:hover:bg-yellow-400 text-white dark:text-slate-900 font-bold py-3 px-6 rounded-xl transition duration-200 shadow-md whitespace-nowrap">
+                                        Ставка
+                                    </button>
+                                </div>
+                                
+                                <div class="flex gap-2">
+                                    <button onclick="app.quickBid(${lot.id}, ${Math.round(10000 * state.rates[state.currency])})" class="flex-1 py-2 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">+ ${state.currencySymbols[state.currency]} ${Math.round(10000 * state.rates[state.currency]).toLocaleString()}</button>
+                                    <button onclick="app.quickBid(${lot.id}, ${Math.round(50000 * state.rates[state.currency])})" class="flex-1 py-2 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">+ ${state.currencySymbols[state.currency]} ${Math.round(50000 * state.rates[state.currency]).toLocaleString()}</button>
+                                    <button onclick="app.quickBid(${lot.id}, ${Math.round(100000 * state.rates[state.currency])})" class="flex-1 py-2 text-xs font-bold rounded-lg border border-slate-200 dark:border-slate-600 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 transition-colors">+ ${state.currencySymbols[state.currency]} ${Math.round(100000 * state.rates[state.currency]).toLocaleString()}</button>
+                                </div>
+                            </div>
+                            ` : `
+                            <button disabled class="w-full bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400 font-bold py-3 px-6 rounded-xl cursor-not-allowed">
+                                Аукцион завершен
+                            </button>
+                            `}
+                        </div>
+                    `;
+                    container.appendChild(card);
+                });
+            },
+
+            // Быстрая прибавка к ставке
+            quickBid: (lotId, addAmountInSelected) => {
+                const lot = state.lots.find(l => l.id === lotId);
+                const inputEl = document.getElementById(`input-${lotId}`);
+                
+                const currentBidInSelected = lot.currentBid * state.rates[state.currency];
+                const minStepInSelected = lot.minStep * state.rates[state.currency];
+                
+                let currentInput = parseInt(inputEl.value);
+                if (isNaN(currentInput) || currentInput < currentBidInSelected + minStepInSelected) {
+                    currentInput = Math.round(currentBidInSelected + minStepInSelected);
+                } else {
+                    currentInput += addAmountInSelected;
+                }
+                
+                inputEl.value = currentInput;
+                app.placeBid(lotId);
+            },
+
+            // Логика обычной ставки
+            placeBid: (lotId) => {
+                if (!state.user.isLoggedIn) {
+                    app.showToast('Авторизуйтесь, чтобы делать ставки!', 'error');
+                    document.getElementById('auth-modal').classList.remove('hidden');
+                    return;
+                }
+
+                const lot = state.lots.find(l => l.id === lotId);
+                const inputEl = document.getElementById(`input-${lotId}`);
+                const bidAmountInSelected = parseInt(inputEl.value);
+
+                const currentBidInSelected = lot.currentBid * state.rates[state.currency];
+                const minStepInSelected = lot.minStep * state.rates[state.currency];
+
+                if (isNaN(bidAmountInSelected)) {
+                    return app.showToast('Введите корректную сумму', 'error');
+                }
+                if (bidAmountInSelected < Math.round(currentBidInSelected + minStepInSelected)) {
+                    return app.showToast(`Минимальная ставка: ${state.currencySymbols[state.currency]}${Math.round(currentBidInSelected + minStepInSelected).toLocaleString()}`, 'error');
+                }
+
+                // Переводим введенную ставку в USD
+                const bidAmountInUSD = utils.toUSD(bidAmountInSelected);
+
+                const previousMyBidInUSD = state.user.activeBids[lotId] || 0;
+                const additionalFundsNeededInUSD = bidAmountInUSD - previousMyBidInUSD;
+                
+                const availableBalanceInUSD = state.user.balance - state.user.frozen;
+
+                if (additionalFundsNeededInUSD > availableBalanceInUSD) {
+                    inputEl.value = Math.round(currentBidInSelected + minStepInSelected);
+                    return app.showToast('Недостаточно свободных средств на балансе!', 'error');
+                }
+
+                // Применяем транзакцию в USD
+                state.user.frozen += additionalFundsNeededInUSD;
+                state.user.activeBids[lotId] = bidAmountInUSD;
+                lot.currentBid = bidAmountInUSD;
+                lot.bidsCount++;
+
+                app.showToast(`Ставка ${utils.formatMoney(bidAmountInUSD)} принята!`, 'success');
+                
+                // Сохраняем состояние в localStorage
+                app.saveUserToDatabase();
+
+                app.renderLots();
+                app.renderProfile();
+                app.updateHeader();
+            },
+
+            // Отрисовка профиля
+            renderProfile: () => {
+                if (!state.user.isLoggedIn) return;
+
+                const availableBalance = state.user.balance - state.user.frozen;
+                
+                document.getElementById('profile-balance').innerText = utils.formatMoney(availableBalance);
+                document.getElementById('profile-frozen').innerText = utils.formatMoney(state.user.frozen);
+                document.getElementById('profile-total').innerText = utils.formatMoney(state.user.balance);
+                
+                const tableBody = document.getElementById('bids-table-body');
+                tableBody.innerHTML = '';
+                let activeCount = 0;
+
+                Object.keys(state.user.activeBids).forEach(lotId => {
+                    const lot = state.lots.find(l => l.id == lotId);
+                    const myBidInUSD = state.user.activeBids[lotId];
+                    
+                    if(lot) {
+                        activeCount++;
+                        const isLeader = lot.currentBid === myBidInUSD;
+                        let statusHtml = '';
+                        if (lot.isFinished && isLeader) {
+                            statusHtml = `<span class="bg-yellow-100 text-yellow-700 dark:bg-yellow-900/50 dark:text-yellow-400 px-3 py-1 rounded-full text-xs font-bold"><i class="fa-solid fa-trophy mr-1"></i>Победа</span>`;
+                        } else if (isLeader) {
+                            statusHtml = `<span class="bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-400 px-3 py-1 rounded-full text-xs font-bold"><i class="fa-solid fa-crown mr-1"></i>Лидер</span>`;
+                        } else {
+                            statusHtml = `<span class="bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-400 px-3 py-1 rounded-full text-xs font-bold"><i class="fa-solid fa-arrow-down mr-1"></i>Перебита</span>`;
+                        }
+
+                        tableBody.innerHTML += `
+                            <tr class="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
+                                <td class="px-8 py-4 flex items-center gap-3">
+                                    <img src="${lot.image}" onerror="this.src='https://placehold.co/100x100/1e293b/ffffff?text=Лот'" class="w-10 h-10 rounded-lg object-cover">
+                                    <span class="font-semibold text-slate-700 dark:text-slate-200">${lot.title}</span>
+                                </td>
+                                <td class="px-8 py-4 font-bold text-slate-900 dark:text-white">${utils.formatMoney(myBidInUSD)}</td>
+                                <td class="px-8 py-4">${statusHtml}</td>
+                            </tr>
+                        `;
+                    }
+                });
+
+                if(activeCount === 0) {
+                    tableBody.innerHTML = `<tr><td colspan="3" class="px-8 py-8 text-center text-slate-400">У вас пока нет сделанных ставок</td></tr>`;
+                }
+                document.getElementById('bids-count').innerText = `${activeCount} активных`;
+
+                app.renderFavorites();
+            },
+
+            // Рендер Избранного
+            renderFavorites: () => {
+                const favList = document.getElementById('favorites-list');
+                favList.innerHTML = '';
+                
+                if (state.user.favorites.length === 0) {
+                    favList.innerHTML = '<p class="text-sm text-slate-400 p-4 col-span-full">Добавляйте лоты в избранное, кликая на сердечко.</p>';
+                    return;
+                }
+
+                state.user.favorites.forEach(id => {
+                    const lot = state.lots.find(l => l.id == id);
+                    if (lot) {
+                        favList.innerHTML += `
+                            <div class="flex items-center gap-3 bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 p-3 rounded-xl shadow-sm">
+                                <img src="${lot.image}" onerror="this.src='https://placehold.co/100x100/1e293b/ffffff?text=Лот'" class="w-16 h-16 rounded-lg object-cover">
+                                <div class="flex-1 min-w-0">
+                                    <h4 class="font-bold text-sm text-slate-800 dark:text-white truncate">${lot.title}</h4>
+                                    <p class="text-xs text-emerald-600 dark:text-emerald-400 font-bold">${utils.formatMoney(lot.currentBid)}</p>
+                                </div>
+                                <button onclick="app.toggleFavorite(${lot.id})" class="w-8 h-8 flex items-center justify-center text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-full transition-colors">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                        `;
+                    }
+                });
+            },
+
+            toggleFavorite: (lotId) => {
+                const index = state.user.favorites.indexOf(lotId);
+                if (index > -1) {
+                    state.user.favorites.splice(index, 1);
+                    app.showToast('Удалено из избранного', 'info');
+                } else {
+                    state.user.favorites.push(lotId);
+                    app.showToast('Добавлено в избранное', 'success');
+                }
+                localStorage.setItem('favorites', JSON.stringify(state.user.favorites));
+                app.renderLots();
+                app.renderFavorites();
+            },
+
+            // Обновление таймеров
+            updateTimers: () => {
+                state.lots.forEach(lot => {
+                    if (lot.isFinished) return;
+                    
+                    const timeRemaining = lot.endTime - new Date().getTime();
+                    const timerEl = document.getElementById(`timer-${lot.id}`);
+                    
+                    if (timerEl) {
+                        timerEl.innerText = utils.formatTime(timeRemaining);
+                        
+                        // Завершение аукциона
+                        if (timeRemaining <= 0) { 
+                            lot.isFinished = true;
+                            const myBidInUSD = state.user.activeBids[lot.id];
+                            
+                            if (myBidInUSD && myBidInUSD === lot.currentBid) {
+                                // Победа! Списываем средства
+                                state.user.balance -= myBidInUSD;
+                                state.user.frozen -= myBidInUSD;
+                                app.showToast(`🏆 Вы выиграли: ${lot.title}!`, 'success');
+                                confetti({ particleCount: 200, spread: 90, origin: { y: 0.6 }, zIndex: 9999 });
+                            } else if (myBidInUSD) {
+                                // Поражение, освобождаем заморозку
+                                state.user.frozen -= myBidInUSD;
+                                delete state.user.activeBids[lot.id];
+                                app.showToast(`Аукцион завершен. Лот ${lot.title} ушел другому участнику.`, 'info');
+                            }
+
+                            app.saveUserToDatabase();
+
+                            app.renderLots(); 
+                            app.renderProfile();
+                            app.updateHeader();
+                        }
+                    }
+                });
+            },
+
+            // Симуляция живых ботов
+            simulateBots: () => {
+                setInterval(() => {
+                    const activeLots = state.lots.filter(l => (l.endTime - new Date().getTime()) > 0);
+                    if (activeLots.length === 0) return;
+
+                    // 40% вероятность ставки бота каждые 2.5 секунды
+                    if (Math.random() > 0.6) {
+                        const randomLot = activeLots[Math.floor(Math.random() * activeLots.length)];
+                        const botBidInUSD = randomLot.currentBid + randomLot.minStep;
+                        randomLot.currentBid = botBidInUSD;
+                        randomLot.bidsCount++;
+
+                        const myPreviousBidInUSD = state.user.activeBids[randomLot.id];
+                        if (myPreviousBidInUSD && myPreviousBidInUSD < botBidInUSD) {
+                            state.user.frozen -= myPreviousBidInUSD;
+                            delete state.user.activeBids[randomLot.id]; 
+                            app.showToast(`Внимание! Вашу ставку на ${randomLot.title} перебили!`, 'error');
+                            
+                            app.saveUserToDatabase();
+                        }
+                        app.renderLots();
+                        app.renderProfile();
+                        app.updateHeader();
+                    }
+                }, 2500);
+            },
+
+            // Обновление баланса в шапке
+            updateHeader: () => {
+                const availableInUSD = state.user.balance - state.user.frozen;
+                document.getElementById('header-balance').innerText = utils.formatMoney(availableInUSD);
+            },
+
+            // Смена вкладок
+            switchTab: (tabId) => {
+                document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+                document.querySelectorAll('.nav-btn').forEach(el => {
+                    el.classList.remove('text-yellow-500', 'border-yellow-500');
+                    el.classList.add('border-transparent');
+                    if (state.theme === 'dark') {
+                        el.classList.add('text-slate-400');
+                    } else {
+                        el.classList.add('text-slate-500');
+                    }
+                });
+                
+                document.getElementById(`tab-${tabId}`).classList.add('active');
+                const activeBtn = document.getElementById(`nav-${tabId}`);
+                activeBtn.classList.remove('text-slate-500', 'text-slate-400', 'border-transparent');
+                activeBtn.classList.add('text-yellow-500', 'border-yellow-500');
+            },
+
+            // Смена темы
+            toggleTheme: () => {
+                const html = document.documentElement;
+                if (html.classList.contains('dark')) {
+                    html.classList.remove('dark');
+                    state.theme = 'light';
+                } else {
+                    html.classList.add('dark');
+                    state.theme = 'dark';
+                }
+                localStorage.setItem('theme', state.theme);
+            },
+
+            setFilter: (category) => {
+                state.filter = category;
+                document.querySelectorAll('.filter-btn').forEach(btn => {
+                    btn.className = "filter-btn px-4 py-2 rounded-lg text-sm font-bold bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition-colors";
+                });
+                const activeBtn = event.currentTarget;
+                activeBtn.className = "filter-btn active px-4 py-2 rounded-lg text-sm font-bold bg-slate-800 text-white dark:bg-yellow-500 dark:text-slate-900 transition-colors";
+                
+                app.renderLots();
+            },
+
+            // Всплывающие уведомления (Toasts)
+            showToast: (message, type) => {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                
+                let bgClass = 'bg-slate-800 text-white dark:bg-slate-700';
+                let icon = 'fa-circle-info';
+                
+                if (type === 'success') { bgClass = 'bg-emerald-600 text-white'; icon = 'fa-circle-check'; }
+                if (type === 'error') { bgClass = 'bg-red-500 text-white'; icon = 'fa-circle-exclamation'; }
+
+                toast.className = `flex items-center gap-3 px-6 py-4 rounded-xl shadow-2xl font-medium transform transition-all duration-300 translate-x-full opacity-0 ${bgClass}`;
+                toast.innerHTML = `<i class="fa-solid ${icon} text-xl"></i><span>${message}</span>`;
+                
+                container.appendChild(toast);
+                setTimeout(() => toast.classList.remove('translate-x-full', 'opacity-0'), 10);
+                setTimeout(() => {
+                    toast.classList.add('opacity-0');
+                    setTimeout(() => toast.remove(), 300);
+                }, 4000);
+            }
+        };
+
+        // Запуск
+        document.addEventListener('DOMContentLoaded', app.init);
+    </script>
+</body>
+</html>
